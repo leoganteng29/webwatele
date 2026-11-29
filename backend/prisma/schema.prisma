@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "client"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id String @id @default(cuid())
+  username String
+  email String @unique
+  passwordHash String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bots Bot[]
+  logs ActivityLog[]
+}
+model Bot {
+  id String @id @default(cuid())
+  userId String
+  name String
+  type BotType
+  status String @default("Disconnected")
+  enabled Boolean @default(true)
+  messageCount Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telegram TelegramSession?
+  whatsapp WhatsAppSession?
+  commands BotCommand[]
+  settings BotSettings?
+  logs ActivityLog[]
+  @@index([userId, type])
+}
+model TelegramSession {
+  id String @id @default(cuid())
+  botId String @unique
+  encryptedToken String
+  webhookUrl String?
+  webhookSecret String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+model WhatsAppSession {
+  id String @id @default(cuid())
+  botId String @unique
+  phoneNumber String?
+  authStateLocation String
+  connectionStatus String @default("Initializing")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+model BotCommand {
+  id String @id @default(cuid())
+  botId String
+  command String
+  response String
+  createdAt DateTime @default(now())
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  @@unique([botId, command])
+}
+model BotSettings {
+  id String @id @default(cuid())
+  botId String @unique
+  autoReply Boolean @default(true)
+  welcomeMessage String @default("Halo! Ada yang bisa saya bantu?")
+  fallbackMessage String @default("Maaf, saya belum memahami pesan itu.")
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+model ActivityLog {
+  id String @id @default(cuid())
+  userId String
+  botId String?
+  action String
+  details String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bot Bot? @relation(fields: [botId], references: [id], onDelete: SetNull)
+  @@index([userId, createdAt])
+}
+enum BotType {
+  TELEGRAM
+  WHATSAPP
+}
