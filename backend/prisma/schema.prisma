@@ -1,6 +1,7 @@
 generator client {
   provider = "prisma-client-js"
   engineType = "client"
+  previewFeatures = ["queryCompiler", "driverAdapters"]
 }
 datasource db {
   provider = "postgresql"
@@ -15,6 +16,8 @@ model User {
   updatedAt DateTime @updatedAt
   bots Bot[]
   logs ActivityLog[]
+  commandTemplates CommandTemplate[]
+  messageTemplates MessageTemplate[]
 }
 model Bot {
   id String @id @default(cuid())
@@ -31,7 +34,10 @@ model Bot {
   whatsapp WhatsAppSession?
   commands BotCommand[]
   settings BotSettings?
+  menu BotMenu?
+  publishedConfigurations PublishedConfiguration[]
   logs ActivityLog[]
+  premiums BotPremium[]
   @@index([userId, type])
 }
 model TelegramSession {
@@ -40,9 +46,19 @@ model TelegramSession {
   encryptedToken String
   webhookUrl String?
   webhookSecret String?
+  ownerId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+model BotPremium {
+  id String @id @default(cuid())
+  botId String
+  userId String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  @@unique([botId, userId])
 }
 model WhatsAppSession {
   id String @id @default(cuid())
@@ -59,6 +75,14 @@ model BotCommand {
   botId String
   command String
   response String
+  prefix String @default(".")
+  description String @default("")
+  commandType String @default("TEXT")
+  permission String @default("PUBLIC")
+  enabled Boolean @default(true)
+  published Boolean @default(true)
+  platform BotType @default(WHATSAPP)
+  updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
   @@unique([botId, command])
@@ -69,7 +93,59 @@ model BotSettings {
   autoReply Boolean @default(true)
   welcomeMessage String @default("Halo! Ada yang bisa saya bantu?")
   fallbackMessage String @default("Maaf, saya belum memahami pesan itu.")
+  commandPrefix String @default(".")
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+
+model BotMenu {
+  id String @id @default(cuid())
+  botId String @unique
+  platform BotType
+  draft Json
+  publishedConfig Json
+  published Boolean @default(false)
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+
+model PublishedConfiguration {
+  id String @id @default(cuid())
+  botId String
+  platform BotType
+  kind String
+  version Int
+  config Json
+  createdAt DateTime @default(now())
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  @@unique([botId, kind, version])
+  @@index([botId, createdAt])
+}
+model CommandTemplate {
+  id String @id @default(cuid())
+  userId String
+  name String
+  platform BotType?
+  command String
+  response String
+  permission String @default("PUBLIC")
+  commandType String @default("TEXT")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, platform])
+}
+model MessageTemplate {
+  id String @id @default(cuid())
+  userId String
+  name String
+  platform BotType?
+  content String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, platform])
 }
 model ActivityLog {
   id String @id @default(cuid())

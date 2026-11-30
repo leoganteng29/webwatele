@@ -71,3 +71,29 @@ API privat menggunakan `Authorization: Bearer <JWT>`. Socket.IO memeriksa JWT di
 ## Pemeriksaan dan batas konfigurasi
 
 Dashboard, jumlah bot/pesan, daftar aktivitas, dan status bersumber dari PostgreSQL. Integrasi Telegram/WhatsApp tidak dapat diuji live tanpa URL backend publik, PostgreSQL aktif, token bot Telegram, dan pemindaian/pairing dari perangkat WhatsApp. Pada pemeriksaan di workspace ini, health endpoint dan respons validasi/auth tanpa database merespons benar; pendaftaran real memerlukan PostgreSQL (tidak aktif di lingkungan ini). Tidak ada preview yang dipublikasikan dari workspace ini.
+
+## Menu Editor dan Command Manager
+
+Menu Editor dan Command Manager memilih bot terlebih dahulu; setiap draft dan command terikat ke `Bot ID`. Menu memiliki konfigurasi draft dan snapshot published. Simpan draft tidak memengaruhi bot. **Publish / Apply to bot** menerapkan snapshot baru; **Reset draft** menyalin konfigurasi published terakhir kembali ke draft. Tombol menu memakai callback ID internal yang divalidasi server dan callback Telegram selalu dijawab.
+
+WhatsApp memakai prefix per bot pada **Manage → Auto-reply** (`.`, `!`, `/`, `#`, prefix lain, atau kosong untuk tanpa prefix). Pilihan menu angka/nama hanya aktif selama dua menit setelah bot mengirim menu. Telegram tetap menerima webhook, memverifikasi secret token, lalu meneruskan update satu kali ke instance `node-telegram-bot-api` terisolasi per bot. Handler `onText()` tunggal membaca konfigurasi terbaru dari database tanpa menambah listener saat konfigurasi berubah.
+
+Command custom dipublish per bot. Placeholder pesan yang didukung adalah `{pushName}`, `{username}`, `{number}`, `{botName}`, `{platform}`, `{date}`, `{time}`, `{args}`, `{command}`, dan `{prefix}`. Permission non-Public hanya berjalan bila ID owner bot diatur di environment backend:
+
+```env
+TELEGRAM_OWNER_ID=123456789
+WHATSAPP_OWNER_ID=628123456789
+```
+
+Saat ID tidak tersedia, command yang bukan Public ditolak secara default. Periksa dokumentasi layanan sebelum memasang ID. Custom Action hanya menerima registry `PING`, `SHOW_MENU`, `SHOW_INFO`, dan `SHOW_STATUS`; tidak ada JavaScript mentah atau permintaan API ke alamat bebas. `IMAGE` dan `DOCUMENT` tersedia untuk Telegram melalui URL HTTPS saja. Pengiriman media jarak jauh WhatsApp belum diaktifkan. Tombol menu WhatsApp menggunakan fallback teks bernomor.
+
+### Migrasi pembaruan
+
+Jalankan migrasi deploy setelah backup database dan generate Prisma client:
+
+```sh
+npm run db:generate
+npm run db:migrate
+```
+
+Migrasi menambah kolom command/prefix, konfigurasi menu JSON per bot, dan tabel template. Data command lama tetap ada dan platform/prefix lama ditentukan dari jenis bot terkait.
